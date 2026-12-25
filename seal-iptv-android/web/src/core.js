@@ -69,10 +69,10 @@ catalog.onCounts = () => send('catalog:counts');   // a section read: the sideba
 const artwork = new Artwork({ dir: DATA, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
 const ratings = new Ratings({ dir: DATA, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
 const trending = new Trending({ dir: DATA, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
-// the Disney / Netflix / Prime collections: the newest list we have now, a newer one looked for a little later
+// the streaming services' collections: the newest list we have now, a newer one looked for every day
 const studios = new Studios({ dir: DATA, allowed: () => vpn.allowed(), userAgent: () => UA.seal });
 franchises.setStudios(studios.data());
-setTimeout(() => studios.refresh().then(d => { if (d) { franchises.setStudios(d); trace('studios: a newer list,', d.built); } }).catch(e => trace('studios:', e.message)), 20000);
+studios.start(d => { franchises.setStudios(d); trace('studios: a newer list,', d.built); });
 const sync = new SyncService({
   dataDir: DATA, store, library, intros, secure, appVersion: VERSION,
   onApplied: types => {

@@ -1,12 +1,13 @@
-# The Disney / Netflix / Prime collections: tools/studios.js rebuilds their lists from
-# Wikipedia every week; the apps fetch seal-iptv/src/main/studios.dat from here
+# The streaming services' collections: tools/studios.js rebuilds their lists from
+# Wikipedia twice a week; the apps fetch seal-iptv/src/main/studios.dat from here
 # (scrambled, so the titles aren't searchable text; the tool leaves it alone when nothing changed).
-# A list that came out much smaller than before fails the run and the old one stays.
+# A service whose list came out much smaller than before keeps its old one; the others are
+# still committed, and the run fails at the end so it's noticed.
 name: Studio collections
 
 on:
   schedule:
-    - cron: '17 6 * * 1'   # Mondays
+    - cron: '17 6 * * 1,4'   # Mondays and Thursdays
   workflow_dispatch:
 
 permissions:
@@ -20,12 +21,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/studios.js
+      - id: lists
+        run: node tools/studios.js
+        continue-on-error: true
       - name: Commit when the lists changed
         run: |
           if git diff --quiet -- seal-iptv/src/main/studios.dat; then echo "No changes."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git add seal-iptv/src/main/studios.dat
-          git commit -m "Studio collections: this week's lists"
+          git commit -m "Studio collections: new lists"
           git push
+      - name: A list that couldn't be brought up to date
+        if: steps.lists.outcome == 'failure'
+        run: exit 1

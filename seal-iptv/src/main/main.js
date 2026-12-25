@@ -71,10 +71,10 @@ function init() {
   artwork = new Artwork({ dir, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
   ratings = new Ratings({ dir, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
   trending = new Trending({ dir, getSettings: () => store.getSettings(), allowed: () => vpn.allowed(), userAgent: () => UA.seal });
-  // the Disney / Netflix / Prime collections: the newest list we have now, a newer one looked for a little later
+  // the streaming services' collections: the newest list we have now, a newer one looked for every day
   const studios = new Studios({ dir, allowed: () => vpn.allowed(), userAgent: () => UA.seal });
   franchises.setStudios(studios.data());
-  setTimeout(() => studios.refresh().then(d => { if (d) franchises.setStudios(d); }).catch(() => { /* next time */ }), 20000).unref();
+  studios.start(d => franchises.setStudios(d));
   sync = new SyncService({
     dataDir: dir, store, library, intros, secure, appVersion: VERSION,
     onApplied: types => send('sync:applied', [...types]),

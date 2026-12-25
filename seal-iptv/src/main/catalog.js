@@ -990,7 +990,7 @@ class Catalog {
       if (c) poster = posterOf(get(f, c)) || poster;
       if (have) out.push({ id: f.id, name: f.name, have, total: f.items.length, poster, art: f.art, cover: c && { kind: c.kind, name: c.t, year: c.y }, studio: !!f.studio });
     }
-    return out.sort((a, b) => b.studio - a.studio);   // Disney, Netflix, Prime first
+    return out.sort((a, b) => b.studio - a.studio);   // the streaming services first
   }
 
   /**

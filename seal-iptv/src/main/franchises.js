@@ -5,7 +5,7 @@
  * story order, movies and the shows that belong with them.
  *
  *   1. The list (franchises.json, kept by hand; ships with each release),
- *      and the studios' collections (Disney, Netflix, Prime: studios.js),
+ *      and the studios' collections (Disney, Netflix, HBO Max …: studios.js),
  *      newest first, only what the playlist has
  *   2. Matching the playlist's titles to it
  *   3. Search
@@ -56,7 +56,7 @@ const all = () => (ALL = ALL || [...prepare(require('./franchises.json')), ...(S
 
 /** studios.dat (studios.js) -> collections like the others (id "studio-netflix"), marked studio */
 function prepareStudios(data) {
-  const list = prepare({ franchises: data.studios.map(s => ({ id: 'studio-' + s.id, name: s.name, words: s.words, items: s.items.map(e => ({ t: e.t, d: String(e.y), k: e.k })) })) });
+  const list = prepare({ franchises: data.studios.map(s => ({ id: 'studio-' + s.id, name: s.name, words: s.words, items: s.items.map(e => ({ t: e.t, d: e.d || String(e.y), k: e.k })) })) });
   return list.map(f => ({ ...f, studio: true }));
 }
 /** A new list of the studios' titles (studios.js): matches made with the old one are done again (version). */

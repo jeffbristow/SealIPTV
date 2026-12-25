@@ -1,10 +1,10 @@
-/* Seal IPTV — tests for the Disney / Netflix / Prime collections: reading Wikipedia's tables (tools/studios.js),
+/* Seal IPTV — tests for the streaming services' collections: reading Wikipedia's tables (tools/studios.js),
    keeping the list up to date (studios.js) and finding the titles in the playlist (franchises.js, catalog.js). */
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const { titlesOf } = require('../../tools/studios');
+const { titlesOf, dateOf, once } = require('../../tools/studios');
 const { Studios, valid, pack, unpack } = require('../src/main/studios');
 const franchises = require('../src/main/franchises');
 const { Catalog } = require('../src/main/catalog');
@@ -29,6 +29,14 @@ const PAGE = `
 <table class="wikitable"><tbody><tr><th>Title</th><th>Genre</th><th>Premiere</th></tr>
 <tr><td>Stranger Things</td><td>Science fiction</td><td>July 15, 2016</td></tr>
 <tr><td>Arrested Development (seasons 4–5)</td><td>Comedy</td><td>May 26, 2013</td></tr></tbody></table>
+<div class="mw-heading"><h2 id="Co">Co-productions</h2></div>
+<table class="wikitable"><tbody><tr><th>Title</th><th>Partner</th><th>Premiere</th></tr><tr><td>Shared Show</td><td>BBC</td><td>May 2, 2020</td></tr></tbody></table>
+<div class="mw-heading"><h2 id="Former">Former programming</h2></div>
+<table class="wikitable"><tbody><tr><th>Title</th><th>First broadcast</th><th>Last broadcast</th></tr><tr><td>Old Show</td><td>1999</td><td>2007</td></tr></tbody></table>
+<div class="mw-heading"><h2 id="Up">Upcoming original programming</h2></div>
+<table class="wikitable"><tbody><tr><th>Title</th><th>Genre</th><th>Premiere</th></tr>
+<tr><td>Out Yesterday</td><td>Drama</td><td>December 24, 2026</td></tr><tr><td>Out Next Week</td><td>Drama</td><td>January 2, 2027</td></tr>
+<tr><td>Out In Spring</td><td>Drama</td><td>April 2, 2027</td></tr><tr><td>Some Day</td><td>Drama</td><td>2026</td></tr></tbody></table>
 <table class="wikitable"><tbody><tr><th>Episode</th><th>Notes</th></tr><tr><td>1</td><td>x</td></tr></tbody></table>`;
 
 const many = (n, k = 'movie') => Array.from({ length: n }, (_, i) => ({ t: 'Filler ' + i, y: 2000, k }));
@@ -38,12 +46,19 @@ const DATA = built => ({ built, studios: [
 
 (async () => {
   /* ---- Wikipedia's tables ---- */
-  const got = titlesOf(PAGE, 'movie');
+  const got = titlesOf(PAGE, 'movie', Date.parse('2026-12-25T12:00:00Z'));
   ok(got.some(x => x.t === 'Red Notice' && x.y === 2021) && got.some(x => x.t === 'Café & Friends' && x.y === 2021), 'title and year from each row; a date spanning two rows, footnotes and entities handled');
   ok(!got.some(x => /Untitled/.test(x.t)), 'films without a date yet are left out');
   ok(!got.some(x => x.t === 'Annihilation'), 'a section of films shown only abroad is left out');
   ok(got.some(x => x.t === 'Stranger Things' && x.y === 2016) && !got.some(x => /Arrested/.test(x.t)), 'shows by their premiere; later seasons of someone else\'s show left out');
   ok(!got.some(x => x.t === '1'), 'tables without a title and a date are skipped');
+
+  const has = t => got.some(x => x.t === t);
+  ok(has('Shared Show') && got.find(x => x.t === 'Old Show').y === 1999, 'co-productions count; a former show by its first broadcast');
+  ok(has('Out Yesterday') && has('Out Next Week') && !has('Out In Spring') && !has('Some Day'), 'still under "Upcoming": taken by its date, up to two weeks ahead');
+  ok(dateOf('November 12, 2021') === '2021-11-12' && dateOf('2 March 2020') === '2020-03-02' && dateOf('June 10, 2021August 11, 2021') === '2021-06-10' && dateOf('2015') === '2015' && dateOf('TBA') === '', 'dates: the day when it\'s known, else the year');
+  const one = once([{ t: 'Big Film', y: 2020, k: 'movie' }, { t: 'Big film!', y: 2021, k: 'movie', d: '2021-01-05' }, { t: 'Big Film', y: 1980, k: 'movie' }, { t: 'Big Film', y: 2021, k: 'series' }]);
+  ok(one.length === 3 && one[0].y === 1980 && one.some(x => x.d === '2021-01-05'), 'a title on two pages once, with its date; a remake and a show of the same name stay');
 
   /* ---- the file: not plain text, read back the same ---- */
   const packed = pack(DATA('2026-10-29'));
@@ -53,7 +68,8 @@ const DATA = built => ({ built, studios: [
   try { unpack('{"studios":[]}'); } catch (e) { bad = e.message; }
   ok(/not a studio list/.test(bad), 'anything else isn\'t taken for one');
   const shippedList = new Studios({ dir: os.tmpdir() }).shipped;
-  ok(valid(shippedList) && shippedList.studios.length === 3, 'the list shipped with the app is read');
+  ok(valid(shippedList) && ['disney', 'netflix', 'prime', 'hbo', 'hulu', 'apple', 'peacock', 'paramount', 'showtime', 'starz'].every(id => shippedList.studios.some(s => s.id === id)), 'the list shipped with the app is read: every service is in it');
+  ok(shippedList.studios.find(s => s.id === 'disney').items.some(x => x.k === 'series'), 'Disney has its shows too');
 
   /* ---- keeping the list up to date ---- */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sealiptv-studios-'));
@@ -65,11 +81,24 @@ const DATA = built => ({ built, studios: [
     ok(st.data().built === '2026-10-29' && st.due(), 'at first: the list shipped with the app, a newer one due');
     const d = await st.refresh();
     ok(d && d.built === '2026-11-05' && st.data().built === '2026-11-05' && /raw\.githubusercontent\.com\/jeffbristow\/SealIPTV\/main\/seal-iptv\/src\/main\/studios\.dat/.test(asked[0].url), 'the newest list fetched from GitHub');
-    ok(!st.due() && (await st.refresh()) === null && asked.length === 1, 'then not again for a few days');
+    ok(!st.due() && (await st.refresh()) === null && asked.length === 1, 'then not again for a day');
     answer = { built: '2026-12-01', studios: [{ id: 'netflix', name: 'Netflix', items: [] }] };
     ok(!valid(answer) && await st.refresh({ force: true }).then(() => false, () => true) && st.data().built === '2026-11-05', 'a broken download never replaces a good list');
     const st2 = new Studios({ dir, fetch, shipped: DATA('2027-01-01') });
     ok(st2.data().built === '2027-01-01', 'an app update that ships a newer list uses it');
+    // the VPN not confirmed at the start: looked for again while the app runs
+    online = false;
+    asked.length = 0;
+    answer = DATA('2026-12-10');
+    let told = null;
+    const st3 = new Studios({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'sealiptv-studios3-')), allowed: () => online, fetch, shipped: DATA('2026-10-29') });
+    st3.start(x => { told = x; }, { firstMs: 5, everyMs: 20 });
+    await new Promise(r => setTimeout(r, 60));
+    ok(!asked.length && !told, 'the VPN check blocking at the start: nothing fetched');
+    online = true;
+    await new Promise(r => setTimeout(r, 100));
+    st3.stop();
+    ok(told && told.built === '2026-12-10' && asked.length === 1, '… fetched once it\'s confirmed, without a restart');
     online = false;
     asked.length = 0;
     await new Studios({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'sealiptv-studios2-')), allowed: () => online, fetch, shipped: DATA('2026-10-29') }).refresh();
@@ -104,6 +133,9 @@ const DATA = built => ({ built, studios: [
     const dis = cat.collection(p.id, 'studio-disney', 'newest', 'series');
     ok(!dis.counts.series && dis.kind === '' && dis.items.length === dis.have && dis.have > 0, '"Shows" chosen on Netflix, then Disney (movies only): all of Disney, not none');
     ok(franchises.matchesQuery(franchises.byId('studio-netflix'), 'netflix'), 'searching "netflix" finds the collection');
+    // the day counts, not only the year; a list without days (an older one) still works
+    franchises.setStudios({ built: '2026-11-30', studios: [{ id: 'netflix', name: 'Netflix', words: ['netflix'], items: [{ t: 'Stranger Things', y: 2016, k: 'series', d: '2016-07-15' }, { t: 'The Crown', y: 2016, k: 'series', d: '2016-11-04' }, { t: 'Moana', y: 2016, k: 'movie' }, ...many(50)] }] });
+    ok(cat.collection(p.id, 'studio-netflix').items.map(x => x.item.id).join() === 'cr,st,mo', 'newest first by the day it came out');
     // a newer list: matched again
     franchises.setStudios({ built: '2026-12-01', studios: [{ id: 'netflix', name: 'Netflix', words: ['netflix'], items: [{ t: 'Moana', y: 2016, k: 'movie' }, ...many(50)] }] });
     ok(cat.collection(p.id, 'studio-netflix').items.map(x => x.item.id).join() === 'mo', 'a newer list is used at once');

@@ -2023,10 +2023,10 @@ async function renderCollections(view) {
   const list = await call('collections:list').catch(e => { fail(e); return null; });
   if (!list || !page.isConnected) return;
   if (!list.length) {
-    page.appendChild(h('<div class="empty">None of the collections are in your playlist yet.<br><span class="small">Disney, Netflix and Prime Video, Marvel, Star Wars, Star Trek, Harry Potter and more show up here when the playlist has their movies or shows.</span></div>'));
+    page.appendChild(h('<div class="empty">None of the collections are in your playlist yet.<br><span class="small">Disney, Netflix, Prime Video, HBO Max and more, Marvel, Star Wars, Star Trek, Harry Potter and more show up here when the playlist has their movies or shows.</span></div>'));
     return;
   }
-  page.appendChild(h('<div class="shelf"><p class="muted small col-note">Disney\'s movies and what Netflix and Prime Video made, newest first; and the big franchises, movies and the shows that go with them, in the order they came out or in story order.</p></div>'));
+  page.appendChild(h('<div class="shelf"><p class="muted small col-note">What Disney, Netflix, Prime Video, HBO Max, Hulu, Apple TV, Peacock, Paramount+, Showtime and Starz made, newest first; and the big franchises, movies and the shows that go with them, in the order they came out or in story order.</p></div>'));
   const g = h('<div class="grid" style="padding-top:0"></div>');
   list.forEach(c => g.appendChild(collectionCard(c)));
   page.appendChild(g);
@@ -2066,7 +2066,7 @@ async function renderStudio(view, focus) {
   const head = h(`<div class="shelf"><div class="shelf-head"><h2>${esc(col.name)}</h2><span class="muted small">${col.have.toLocaleString()} in your playlist</span>
     ${seg('order', [['newest', 'Newest first'], ['oldest', 'Oldest first']])}
     ${both ? seg('kind', [['', 'All'], ['movie', `Movies (${col.counts.movie.toLocaleString()})`], ['series', `Shows (${col.counts.series.toLocaleString()})`]]) : ''}</div>
-    <p class="muted small col-note">${col.id === 'studio-disney' ? 'Disney\'s movies: Walt Disney Pictures, Disney Animation, Pixar, Disney+ and Disney Channel films.' : `Made for ${esc(col.name)}: its own movies and shows.`} The list comes from Wikipedia and is brought up to date every few days.</p></div>`);
+    <p class="muted small col-note">${col.id === 'studio-disney' ? 'Walt Disney Pictures, Disney Animation, Pixar, Disney+ and Disney Channel films, and the shows made for Disney+.' : `Made for ${esc(col.name)}: its own movies and shows.`} The list comes from Wikipedia and is brought up to date twice a week.</p></div>`);
   head.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
     const k = b.parentElement.dataset.k;
     if (st[k] === b.dataset.v) return;

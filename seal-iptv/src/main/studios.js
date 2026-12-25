@@ -1,9 +1,9 @@
 /* =====================================================================
- * Seal IPTV — studios.js   (the Disney, Netflix and Prime collections)
+ * Seal IPTV — studios.js   (the streaming services' collections: Disney, Netflix, HBO Max …)
  * ---------------------------------------------------------------------
  * Their lists of titles come from Wikipedia (tools/studios.js builds them,
- * every week on GitHub). Each release ships a copy (studios.dat here); in
- * between, the newest copy is fetched from GitHub every 3 days, so a film
+ * twice a week on GitHub). Each release ships a copy (studios.dat here); in
+ * between, the newest copy is fetched from GitHub once a day, so a film
  * that came out last week is in the collection without an update.
  * Nothing is sent but the request for the file; nothing is fetched while
  * the VPN guard blocks the network.
@@ -19,7 +19,8 @@ const fs = require('fs');
 const path = require('path');
 
 const URL_ = 'https://raw.githubusercontent.com/jeffbristow/SealIPTV/main/seal-iptv/src/main/studios.dat';
-const EVERY_DAYS = 3;
+const EVERY_HOURS = 24;
+const LOOK_MS = 30 * 60000;   // is it due? (an app left on for weeks; the VPN off a while ago)
 
 /* ---- the file: "SIS1:" + base64 of the JSON, each byte mixed with a key ---- */
 const MAGIC = 'SIS1:';
@@ -82,14 +83,26 @@ class Studios {
   due() {
     let at = 0;
     try { at = fs.statSync(this.file).mtimeMs; } catch { /* never fetched */ }
-    return Date.now() - at > EVERY_DAYS * 86400000;
+    return Date.now() - at > EVERY_HOURS * 3600000;
   }
+
+  /**
+   * Keeps the list up to date while the app runs: a little after the start, then whenever it's due.
+   * One that couldn't be fetched (offline, the VPN not confirmed yet) is tried again half an hour later.
+   */
+  start(onNew, { firstMs = 20000, everyMs = LOOK_MS } = {}) {
+    const look = () => this.refresh().then(d => { if (d) onNew(d); }).catch(() => { /* next time */ });
+    const soft = t => { if (t && t.unref) t.unref(); return t; };
+    this._timers = [soft(setTimeout(look, firstMs)), soft(setInterval(look, everyMs))];
+  }
+  stop() { for (const t of this._timers || []) { clearTimeout(t); clearInterval(t); } this._timers = null; }
 
   /** Fetch the newest list when it's due. -> the new data when it changed, else null */
   refresh({ force = false } = {}) {
     if (this.job) return this.job;
     if ((!force && !this.due()) || !this.allowed()) return Promise.resolve(null);
     this.job = (async () => {
+      const before = this.data();   // (read before the file is replaced)
       const res = await this.fetch(URL_, { headers: { 'User-Agent': this.userAgent(), Accept: 'text/plain' }, signal: AbortSignal.timeout(60000) });
       if (!res.ok) throw new Error('studios.dat: GitHub answered ' + res.status);
       const text = await res.text();
@@ -97,7 +110,6 @@ class Studios {
       if (!valid(d)) throw new Error('studios.dat: not a list we can use');
       fs.writeFileSync(this.file + '.tmp', text);
       fs.renameSync(this.file + '.tmp', this.file);   // (also marks when it was last asked for)
-      const before = this.data();
       this._data = null;
       const now = this.data();
       return now !== before && now.built !== before.built ? now : null;
