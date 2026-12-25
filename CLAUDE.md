@@ -221,7 +221,7 @@ any test run so the user's real settings/library are never touched.
 - Main-process requests to the provider (catalog, details, EPG) call
   `vpn.ensure()` first; errors carry `code: 'VPN'` + `vpn` status, and the
   window shows the "VPN required" dialog for those (`fail()` in app.js).
-- VPN checks: ProtonVPN = adapter named "ProtonVPN" up + `api.protonvpn.ch/
+- VPN checks: ProtonVPN = adapter named "ProtonVPN" (or "ProTUN", newer Proton apps) up + `api.protonvpn.ch/
   vpn/location` answering Code 86081 (= on a Proton server), else ipinfo.io
   org contains "Proton". Other VPN = adapter up (+ optional home-IP and
   network-name checks). Adapter polled every 4 s, full check every 60 s;

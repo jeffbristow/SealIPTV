@@ -27,6 +27,14 @@ const IPINFO_HOME = { ip: '73.1.2.3', city: 'Chicago', country: 'US', org: 'AS79
   s = await guard({}, PROTON, { proton: ON_PROTON, ipinfo: IPINFO_PROTON }).check();
   ok(s.ok && s.state === 'ok' && s.adapter === 'ProtonVPN' && s.place === 'Miami, US' && s.isp === 'Proton AG', 'ProtonVPN on: confirmed by Proton, place from ipinfo');
 
+  const PROTUN = { ...WIFI, ProTUN: [{ address: '10.2.0.2', family: 'IPv4', internal: false }] };
+  s = await guard({}, PROTUN, { proton: ON_PROTON, ipinfo: IPINFO_PROTON }).check();
+  ok(s.ok && s.adapter === 'ProTUN', 'newer Proton apps: the adapter is called ProTUN');
+  s = await guard({}, PROTUN, { proton: { IP: '73.1.2.3', ISP: 'Comcast' }, ipinfo: IPINFO_HOME }).check();
+  ok(!s.ok && s.state === 'leak', 'ProTUN up but Proton sees the real IP: still blocked');
+  s = await guard({ provider: 'other' }, PROTUN, { ipinfo: IPINFO_PROTON }).check();
+  ok(s.ok && s.adapter === 'ProTUN', 'ProTUN is found as another VPN too');
+
   s = await guard({}, WIFI, { proton: ON_PROTON, ipinfo: IPINFO_PROTON }).check();
   ok(!s.ok && s.state === 'down' && /ProtonVPN isn't connected/.test(s.detail), 'no ProtonVPN adapter: off');
 

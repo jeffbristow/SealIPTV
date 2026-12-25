@@ -6,7 +6,7 @@
  * confirmed. The check fails closed: if it can't be confirmed, it's off.
  *
  * ProtonVPN:
- *   1. a ProtonVPN network adapter is up (it's called "ProtonVPN")
+ *   1. a ProtonVPN network adapter is up ("ProtonVPN", or "ProTUN" in newer Proton apps)
  *   2. Proton's own API confirms the traffic comes from a Proton server:
  *      api.protonvpn.ch/vpn/location answers code 86081 ("Location cannot
  *      be calculated when connected to a VPN server"). If that API can't
@@ -28,8 +28,8 @@
 const os = require('os');
 const { EventEmitter } = require('events');
 
-const PROTON_RE = /proton/i;
-const VPN_NAME_RE = /proton|wireguard|\bwg\d*\b|openvpn|\btap\b|\btun\d*\b|nord|mullvad|surfshark|express|windscribe|private internet|\bpia\b|cyberghost|ipvanish|tunnelbear|vpn/i;
+const PROTON_RE = /proton|^protun/i;   // "ProtonVPN"; newer Proton apps (5.1) call it "ProTUN"
+const VPN_NAME_RE = /proton|^protun|wireguard|\bwg\d*\b|openvpn|\btap\b|\btun\d*\b|nord|mullvad|surfshark|express|windscribe|private internet|\bpia\b|cyberghost|ipvanish|tunnelbear|vpn/i;
 const PROTON_API = 'https://api.protonvpn.ch/vpn/location';
 const IPINFO = 'https://ipinfo.io/json';
 const IPIFY = 'https://api.ipify.org?format=json';
